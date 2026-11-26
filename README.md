@@ -44,6 +44,20 @@ With the Kadence theme the bar sits directly above the site footer. With other t
 - `[ccd_verse_of_the_day]` shows: Today's Bible Passages: **Psalm 1; Genesis 1; Matthew 1**
 - `[ccd_verse_of_the_day label="Read today:"]` uses a different label.
 - `[ccd_verse_of_the_day label=""]` shows just the link.
+- `[ccd_verse_of_the_day extra="0"]` leaves out the [text after the readings](#text-after-the-readings).
+
+### Text after the readings
+
+Under **Bible Readings > Settings > Text after the readings** you can add the same text after the readings every day, such as a link to a daily devotional:
+
+> 📖 Today's Bible Readings: **[Psalm 124:1-8; Micah 1; 1 John 2:28-3:10](#)** | [See Daily Devotional](#)
+
+- **Text**: put the words to link in square brackets, e.g. `| [See Daily Devotional]`. Everything else, such as the `|` separator, is shown as typed, so you can change it. Only the first pair of brackets is a link. Without brackets, the whole text is the link.
+- **URL**: where the link goes. It opens in a new tab. Leave it blank to show the text without a link (the brackets are removed).
+
+Leave the text blank to show nothing. The text appears in the footer bar and the shortcode, and the REST endpoint returns it as `extra_text` and `extra_url`.
+
+The [Daily Bible Readings card](#daily-bible-readings-card) never shows the text after its readings. Instead, when a URL is set, the card's link goes to it, showing just the bracketed words (see [Reading plan link](#reading-plan-link)).
 
 ### Daily Bible Readings card
 
@@ -57,6 +71,9 @@ Set the card's link under **Bible Readings > Settings > Reading plan link**: a U
 
 - `[ccd_reading_plan_link]` uses the link text from the settings.
 - `[ccd_reading_plan_link text="Download the 2026 plan"]` uses different text.
+- `[ccd_reading_plan_link plan="1"]` always shows the reading plan link (see below).
+
+When the [text after the readings](#text-after-the-readings) has a URL, `[ccd_reading_plan_link]` links there instead, using the bracketed words (e.g. "See Daily Devotional") and opening in a new tab. Cards already on pages switch over too. Clear that URL to bring the reading plan link back.
 
 The page shows the latest reading dated today or earlier, using the site's timezone. Readings don't depend on WP-Cron or scheduled posts, so the bar updates at midnight even on a quiet site. The result is cached until midnight and cleared whenever a reading changes.
 
@@ -84,11 +101,15 @@ GET https://example.org/wp-json/ccd-votd/v1/today
   "references": "Psalm 1; Genesis 1; Matthew 1",
   "url": "https://www.biblegateway.com/passage/?search=Psalm%201%3B%20Genesis%201%3B%20Matthew%201&version=NIVUK",
   "version": "NIVUK",
+  "extra_text": "| See Daily Devotional",
+  "extra_url": "https://example.org/devotional/",
   "reading1": "Psalm 1",
   "reading2": "Genesis 1",
   "reading3": "Matthew 1"
 }
 ```
+
+`extra_text` and `extra_url` are the [text after the readings](#text-after-the-readings), with the brackets removed. Both are empty strings when it isn't set.
 
 `reading1`, `reading2`, … are the passages from `references`, split on the semicolons, in order. There is one property per passage, so a day with two passages has only `reading1` and `reading2`.
 

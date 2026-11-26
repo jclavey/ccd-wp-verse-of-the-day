@@ -55,7 +55,7 @@ function ccd_votd_readings_card_pattern() {
 <!-- /wp:paragraph -->
 
 <!-- wp:paragraph {"className":"ccd-readings-card__readings"} -->
-<p class="ccd-readings-card__readings">[ccd_verse_of_the_day label=""]</p>
+<p class="ccd-readings-card__readings">[ccd_verse_of_the_day label="" extra="0"]</p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group -->
 

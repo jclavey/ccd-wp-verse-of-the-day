@@ -44,12 +44,75 @@ function ccd_votd_passage_url( $references ) {
 }
 
 /**
+ * Returns the "Text after the readings" setting, split into its parts. The
+ * first [bracketed] words are the link; without brackets the whole text is.
+ * Later brackets are left as typed.
+ *
+ * @return array{before:string,link:string,after:string,text:string,url:string}|null
+ *         The parts, the text with the brackets removed, and the URL (may be
+ *         empty), or null when no text is set.
+ */
+function ccd_votd_extra() {
+	$settings = ccd_votd_settings();
+	$text     = trim( (string) $settings['extra_text'] );
+	if ( '' === $text ) {
+		return null;
+	}
+
+	if ( preg_match( '/^(.*?)\[([^\[\]]+)\](.*)$/s', $text, $matches ) ) {
+		list( , $before, $link, $after ) = $matches;
+	} else {
+		$before = '';
+		$link   = $text;
+		$after  = '';
+	}
+
+	return array(
+		'before' => $before,
+		'link'   => $link,
+		'after'  => $after,
+		'text'   => $before . $link . $after,
+		'url'    => (string) $settings['extra_url'],
+	);
+}
+
+/**
+ * Returns the markup for the text after the readings, starting with a space,
+ * or an empty string when none is set.
+ *
+ * @return string
+ */
+function ccd_votd_extra_html() {
+	$extra = ccd_votd_extra();
+	if ( ! $extra ) {
+		return '';
+	}
+
+	$link = '' !== $extra['url']
+		? sprintf( '<a class="ccd-votd__extra-link" href="%s" target="_blank" rel="noopener">%s</a>', esc_url( $extra['url'] ), esc_html( $extra['link'] ) )
+		: '<span class="ccd-votd__extra-link">' . esc_html( $extra['link'] ) . '</span>';
+
+	return ' <span class="ccd-votd__extra">' . esc_html( $extra['before'] ) . $link . esc_html( $extra['after'] ) . '</span>';
+}
+
+/**
+ * Whether a shortcode attribute is switched off: "0", "false", "no" or "off".
+ *
+ * @param mixed $value Attribute value.
+ * @return bool
+ */
+function ccd_votd_att_is_off( $value ) {
+	return in_array( strtolower( trim( (string) $value ) ), array( '0', 'false', 'no', 'off' ), true );
+}
+
+/**
  * Returns today's readings as inline markup, or an empty string if there are none.
  *
  * @param array $args {
  *     Optional.
  *
  *     @type string $label Text before the link. Defaults to the Label setting; empty for none.
+ *     @type bool   $extra Whether to add the "Text after the readings" setting. Default true.
  * }
  * @return string
  */
@@ -64,10 +127,11 @@ function ccd_votd_render( $args = array() ) {
 	$url      = ccd_votd_passage_url( $reading['title'] );
 
 	$html = sprintf(
-		'<span class="ccd-votd">%s<a class="ccd-votd__link" href="%s" target="_blank" rel="noopener">%s</a></span>',
+		'<span class="ccd-votd">%s<a class="ccd-votd__link" href="%s" target="_blank" rel="noopener">%s</a>%s</span>',
 		'' !== $label ? '<span class="ccd-votd__label">' . esc_html( $label ) . '</span> ' : '',
 		esc_url( $url ),
-		esc_html( $reading['title'] )
+		esc_html( $reading['title'] ),
+		! isset( $args['extra'] ) || $args['extra'] ? ccd_votd_extra_html() : ''
 	);
 
 	/**
@@ -83,7 +147,8 @@ add_shortcode( 'ccd_verse_of_the_day', 'ccd_votd_shortcode' );
 
 /**
  * The [ccd_verse_of_the_day] shortcode. Accepts label="..." to change or,
- * with label="", remove the text before the link.
+ * with label="", remove the text before the link, and extra="0" to leave out
+ * the text after the readings.
  *
  * @param array|string $atts Shortcode attributes.
  * @return string
@@ -92,6 +157,9 @@ function ccd_votd_shortcode( $atts ) {
 	$args = array();
 	if ( is_array( $atts ) && array_key_exists( 'label', $atts ) ) {
 		$args['label'] = sanitize_text_field( $atts['label'] );
+	}
+	if ( is_array( $atts ) && isset( $atts['extra'] ) ) {
+		$args['extra'] = ! ccd_votd_att_is_off( $atts['extra'] );
 	}
 	return ccd_votd_render( $args );
 }
@@ -103,10 +171,24 @@ add_shortcode( 'ccd_reading_plan_link', 'ccd_votd_plan_link_shortcode' );
  * Bible Readings > Settings. Prints nothing when no link is set. Accepts
  * text="..." to override the link text.
  *
+ * When "Text after the readings" has a URL, its link is shown instead, so
+ * the Daily Bible Readings card links to it. plan="1" always shows the
+ * reading plan link.
+ *
  * @param array|string $atts Shortcode attributes.
  * @return string
  */
 function ccd_votd_plan_link_shortcode( $atts ) {
+	$extra = ccd_votd_extra();
+	$plan  = is_array( $atts ) && isset( $atts['plan'] ) && '' !== trim( (string) $atts['plan'] ) && ! ccd_votd_att_is_off( $atts['plan'] );
+	if ( ! $plan && $extra && '' !== $extra['url'] ) {
+		return sprintf(
+			'<a class="ccd-votd-plan-link ccd-votd-plan-link--extra" href="%s" target="_blank" rel="noopener">%s</a>',
+			esc_url( $extra['url'] ),
+			esc_html( $extra['link'] )
+		);
+	}
+
 	$settings = ccd_votd_settings();
 	if ( '' === $settings['plan_url'] ) {
 		return '';

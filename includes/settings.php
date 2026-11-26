@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Returns the plugin settings merged with their defaults.
  *
- * @return array{auto_footer:bool,label:string,version:string,plan_url:string,plan_text:string}
+ * @return array{auto_footer:bool,label:string,version:string,plan_url:string,plan_text:string,extra_text:string,extra_url:string}
  */
 function ccd_votd_settings() {
 	$defaults = array(
@@ -19,6 +19,8 @@ function ccd_votd_settings() {
 		'version'     => 'NIVUK',
 		'plan_url'    => '',
 		'plan_text'   => __( 'Get the reading plan', 'ccd-verse-of-the-day' ),
+		'extra_text'  => '',
+		'extra_url'   => '',
 	);
 	return wp_parse_args( (array) get_option( 'ccd_votd_settings', array() ), $defaults );
 }
@@ -124,6 +126,44 @@ function ccd_votd_register_settings() {
 		'ccd_votd',
 		'ccd_votd_plan'
 	);
+
+	add_settings_section(
+		'ccd_votd_extra',
+		__( 'Text after the readings', 'ccd-verse-of-the-day' ),
+		static function () {
+			echo '<p>' . esc_html__( 'Shown after the readings in the footer bar and the shortcode, every day, e.g. a link to a daily devotional. In the Daily Bible Readings card, the link takes the place of the reading plan link. Leave the text blank to show nothing.', 'ccd-verse-of-the-day' ) . '</p>';
+		},
+		'ccd_votd'
+	);
+
+	add_settings_field(
+		'extra_text',
+		__( 'Text', 'ccd-verse-of-the-day' ),
+		static function () {
+			printf(
+				'<input type="text" class="regular-text" name="ccd_votd_settings[extra_text]" value="%s" placeholder="%s"><p class="description">%s</p>',
+				esc_attr( ccd_votd_settings()['extra_text'] ),
+				esc_attr__( '| [See Daily Devotional]', 'ccd-verse-of-the-day' ),
+				esc_html__( 'Put the words to link in square brackets, e.g. "| [See Daily Devotional]". The rest, such as the separator, is shown as typed. Without brackets the whole text is the link.', 'ccd-verse-of-the-day' )
+			);
+		},
+		'ccd_votd',
+		'ccd_votd_extra'
+	);
+
+	add_settings_field(
+		'extra_url',
+		__( 'URL', 'ccd-verse-of-the-day' ),
+		static function () {
+			printf(
+				'<input type="text" inputmode="url" class="regular-text code" name="ccd_votd_settings[extra_url]" value="%s" placeholder="https://"><p class="description">%s</p>',
+				esc_attr( ccd_votd_settings()['extra_url'] ),
+				esc_html__( 'Opens in a new tab. Leave blank to show the text without a link.', 'ccd-verse-of-the-day' )
+			);
+		},
+		'ccd_votd',
+		'ccd_votd_extra'
+	);
 }
 
 /**
@@ -143,6 +183,8 @@ function ccd_votd_sanitize_settings( $input ) {
 		'version'     => '' !== $version ? strtoupper( $version ) : 'NIVUK',
 		'plan_url'    => esc_url_raw( trim( (string) ( $input['plan_url'] ?? '' ) ), array( 'http', 'https' ) ),
 		'plan_text'   => '' !== $plan_text ? $plan_text : __( 'Get the reading plan', 'ccd-verse-of-the-day' ),
+		'extra_text'  => sanitize_text_field( (string) ( $input['extra_text'] ?? '' ) ),
+		'extra_url'   => esc_url_raw( trim( (string) ( $input['extra_url'] ?? '' ) ), array( 'http', 'https' ) ),
 	);
 }
 

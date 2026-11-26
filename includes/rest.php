@@ -53,7 +53,16 @@ function ccd_votd_rest_today() {
 		'references' => $reading['title'],
 		'url'        => ccd_votd_passage_url( $reading['title'] ),
 		'version'    => ccd_votd_settings()['version'],
+		'extra_text' => '',
+		'extra_url'  => '',
 	);
+
+	// The "Text after the readings" setting, without its link brackets.
+	$extra = ccd_votd_extra();
+	if ( $extra ) {
+		$data['extra_text'] = $extra['text'];
+		$data['extra_url']  = $extra['url'];
+	}
 
 	// Each passage on its own: reading1, reading2, … in the order given.
 	$passages = array_values( array_filter( array_map( 'trim', explode( ';', $reading['title'] ) ), 'strlen' ) );
@@ -64,7 +73,7 @@ function ccd_votd_rest_today() {
 	/**
 	 * Filters the REST response data for today's reading.
 	 *
-	 * @param array $data    Response data: date, references, url, version, reading1, reading2, ….
+	 * @param array $data    Response data: date, references, url, version, extra_text, extra_url, reading1, reading2, ….
 	 * @param array $reading The reading: id and title.
 	 */
 	return rest_ensure_response( apply_filters( 'ccd_votd_rest_today', $data, $reading ) );

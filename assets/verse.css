@@ -12,6 +12,11 @@
 	font-weight: 600;
 }
 
+/* Keep the linked words of the text after the readings on one line. */
+.ccd-votd__extra-link {
+	white-space: nowrap;
+}
+
 /* Full-width footer bar. */
 .ccd-votd-bar {
 	--ccd-votd-bar-background: var(--global-palette1, #832427);
@@ -39,7 +44,9 @@
 }
 
 .ccd-votd-bar .ccd-votd__link,
-.ccd-votd-bar .ccd-votd__link:visited {
+.ccd-votd-bar .ccd-votd__link:visited,
+.ccd-votd-bar a.ccd-votd__extra-link,
+.ccd-votd-bar a.ccd-votd__extra-link:visited {
 	color: inherit;
 	text-decoration: underline;
 	text-decoration-thickness: 1px;
@@ -47,12 +54,15 @@
 }
 
 .ccd-votd-bar .ccd-votd__link:hover,
-.ccd-votd-bar .ccd-votd__link:focus {
+.ccd-votd-bar .ccd-votd__link:focus,
+.ccd-votd-bar a.ccd-votd__extra-link:hover,
+.ccd-votd-bar a.ccd-votd__extra-link:focus {
 	color: inherit;
 	text-decoration-thickness: 2px;
 }
 
-.ccd-votd-bar .ccd-votd__link:focus-visible {
+.ccd-votd-bar .ccd-votd__link:focus-visible,
+.ccd-votd-bar a.ccd-votd__extra-link:focus-visible {
 	outline: 2px solid currentColor;
 	outline-offset: 2px;
 }
@@ -140,6 +150,13 @@
 .ccd-readings-card__readings .ccd-votd__link:focus {
 	color: var(--ccd-readings-card-accent);
 	text-decoration: underline;
+}
+
+/* The card shows the text after the readings' link in place of the reading
+   plan link, so leave it off the readings line, including in cards inserted
+   before extra="0" was added to the pattern. */
+.ccd-readings-card__readings .ccd-votd__extra {
+	display: none;
 }
 
 .ccd-readings-card__more {
