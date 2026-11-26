@@ -12,13 +12,14 @@ Requires WordPress 6.0+, PHP 7.4+ and the PHP `zip` extension.
 
 ## Import a reading plan
 
-Go to **Bible Readings > Import** and upload the year's workbook, e.g. `CCD Bible Reading Plan 2026.xlsx`. The workbook needs:
+Go to **Bible Readings > Import** and upload the year's workbook. Either of two layouts works, and each sheet is read in whichever layout fits it:
 
-- one sheet per month, named after the month (`January`, `February`, …);
-- a header row in row 1;
-- the day of the month in column B, and the Psalm, Old Testament and New Testament readings in columns C, D and E.
+- **One sheet per month** (like `CCD Bible Reading Plan 2026.xlsx`). Each sheet is named after its month (`January`, `February`, …), with a header in row 1, the day of the month in column B, and the Psalm, Old Testament and New Testament readings in columns C, D and E.
+- **The year on one sheet** (like `DBR for Website 2027.xlsx`). The sheet can have any name. Each day is a row that starts with its date (`1 Jan`, `1st January`, `Jan 1` or a real Excel date), and the text cells after the date are the readings. Weekday names and plain numbers on the row, such as a *Day* or day-number column, are ignored, and so are title and header rows above the first date.
 
-The year comes from the file name, or you can enter it on the form. Each day becomes one reading titled `Psalm 1; Genesis 1; Matthew 1`.
+The year comes from the file name, or you can enter it on the form. Each day becomes one reading titled with its cells joined by semicolons, e.g. `Psalm 1; Genesis 1; Matthew 1`.
+
+If a sheet has a weekday column, the preview checks it against the year. When none of the weekdays match, for example because the file name says 2026 but the plan is for 2027, the preview says which year they do fit, so you can cancel and enter that year instead.
 
 Importing happens in two steps. **Preview import** reads the file and lists every day as *Add*, *Update* (with the old readings shown struck through) or *Unchanged*, along with any rows it had to skip. Nothing is saved until you click **Import**. A preview expires after an hour.
 

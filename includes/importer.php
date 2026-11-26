@@ -2,11 +2,14 @@
 /**
  * Bible Readings > Import: loads a year's reading plan from the .xlsx workbook.
  *
- * Expected layout (the "CCD Bible Reading Plan YYYY.xlsx" workbook):
- *  - one worksheet per month, named after the month ("January", "February", ...);
- *  - row 1 is a header row;
- *  - column B is the day of the month, and columns C, D and E are the Psalm,
- *    Old Testament and New Testament references.
+ * Two layouts are understood (see ccd_votd_parse_sheets()):
+ *  - one worksheet per month, named after the month ("January", "February", ...),
+ *    with a header in row 1, the day of the month in column B and the Psalm,
+ *    Old Testament and New Testament references in columns C, D and E (the
+ *    "CCD Bible Reading Plan YYYY.xlsx" workbook);
+ *  - a worksheet with any other name where each day's row starts with its date,
+ *    such as "1 Jan", and the readings follow it (the "DBR for Website YYYY.xlsx"
+ *    workbook).
  *
  * The year comes from the four digits in the file name, or from the form.
  *
@@ -85,7 +88,7 @@ function ccd_votd_render_import_page() {
  */
 function ccd_votd_render_upload_form() {
 	?>
-	<p><?php esc_html_e( 'Upload the reading plan workbook (.xlsx). It needs one sheet per month named after the month, with the day in column B and the Psalm, Old Testament and New Testament readings in columns C, D and E. Row 1 is treated as a header.', 'ccd-verse-of-the-day' ); ?></p>
+	<p><?php esc_html_e( 'Upload the reading plan workbook (.xlsx). It can have one sheet per month, named after the month, with the day in column B and the readings in columns C, D and E under a header in row 1. Or it can have the year on one sheet, with each day on a row that starts with its date (such as "1 Jan") followed by the readings. Weekday and day-number columns are ignored.', 'ccd-verse-of-the-day' ); ?></p>
 	<p><?php esc_html_e( 'You will see a preview of every change before anything is saved. Importing a corrected file again updates existing days rather than duplicating them.', 'ccd-verse-of-the-day' ); ?></p>
 
 	<form method="post" enctype="multipart/form-data">
@@ -207,6 +210,14 @@ function ccd_votd_year_from_filename( $name ) {
 /**
  * Turns workbook rows into readings: one per day, keyed by Y-m-d.
  *
+ * Each sheet is read in one of two layouts:
+ *  - a month sheet, named after its month: the day of the month in column B
+ *    and the readings in columns C, D and E, under a header in row 1;
+ *  - a dated sheet, with any other name, holding the whole year or part of it:
+ *    each day's row starts with its date ("1 Jan", "January 1" or an Excel
+ *    date), and the text cells after the date are the readings. See
+ *    ccd_votd_parse_dated_sheet().
+ *
  * @param array $sheets Sheets from ccd_votd_read_xlsx().
  * @param int   $year   The plan's year.
  * @return array{year:int,readings:array<string,string>,problems:string[]}
@@ -218,47 +229,22 @@ function ccd_votd_parse_sheets( array $sheets, $year ) {
 	foreach ( $sheets as $sheet_name => $rows ) {
 		$sheet_name = (string) $sheet_name;
 		$month      = ccd_votd_month_number( $sheet_name );
-		if ( ! $month ) {
+		$days       = $month
+			? ccd_votd_parse_month_sheet( $sheet_name, $rows, $month, $year, $problems )
+			: ccd_votd_parse_dated_sheet( $sheet_name, $rows, $year, $problems );
+
+		if ( null === $days ) {
 			/* translators: %s: worksheet name. */
-			$problems[] = sprintf( __( 'Skipped sheet "%s": its name is not a month.', 'ccd-verse-of-the-day' ), $sheet_name );
+			$problems[] = sprintf( __( 'Skipped sheet "%s": its name is not a month, and none of its rows starts with a date.', 'ccd-verse-of-the-day' ), $sheet_name );
 			continue;
 		}
 
-		foreach ( $rows as $row_num => $cells ) {
-			if ( $row_num < 2 ) {
-				continue; // Header row.
-			}
-
-			$day   = trim( $cells['B'] ?? '' );
-			$parts = array_values(
-				array_filter(
-					array_map( 'trim', array( $cells['C'] ?? '', $cells['D'] ?? '', $cells['E'] ?? '' ) ),
-					'strlen'
-				)
-			);
-
-			if ( '' === $day && ! $parts ) {
-				continue; // Blank row.
-			}
-
-			if ( ! ctype_digit( $day ) || ! checkdate( $month, (int) $day, $year ) ) {
-				/* translators: 1: worksheet name, 2: row number, 3: cell value. */
-				$problems[] = sprintf( __( 'Skipped %1$s row %2$d: "%3$s" is not a day of the month.', 'ccd-verse-of-the-day' ), $sheet_name, $row_num, $day );
-				continue;
-			}
-
-			if ( ! $parts ) {
-				/* translators: 1: worksheet name, 2: row number. */
-				$problems[] = sprintf( __( 'Skipped %1$s row %2$d: no readings.', 'ccd-verse-of-the-day' ), $sheet_name, $row_num );
-				continue;
-			}
-
-			$date = sprintf( '%04d-%02d-%02d', $year, $month, (int) $day );
-			if ( isset( $readings[ $date ] ) ) {
+		foreach ( $days as $day ) {
+			if ( isset( $readings[ $day['date'] ] ) ) {
 				/* translators: 1: worksheet name, 2: row number, 3: date. */
-				$problems[] = sprintf( __( '%1$s row %2$d repeats %3$s; the later row was used.', 'ccd-verse-of-the-day' ), $sheet_name, $row_num, $date );
+				$problems[] = sprintf( __( '%1$s row %2$d repeats %3$s; the later row was used.', 'ccd-verse-of-the-day' ), $sheet_name, $day['row'], $day['date'] );
 			}
-			$readings[ $date ] = implode( '; ', $parts );
+			$readings[ $day['date'] ] = implode( '; ', $day['parts'] );
 		}
 	}
 
@@ -268,6 +254,295 @@ function ccd_votd_parse_sheets( array $sheets, $year ) {
 		'readings' => $readings,
 		'problems' => $problems,
 	);
+}
+
+/**
+ * Reads a month sheet: day of the month in column B, readings in C, D and E,
+ * with a header in row 1.
+ *
+ * @param string   $sheet_name Worksheet name, for messages.
+ * @param array    $rows       The sheet's rows.
+ * @param int      $month      Month number, 1-12.
+ * @param int      $year       The plan's year.
+ * @param string[] $problems   Messages about skipped rows are added here.
+ * @return array<int,array{row:int,date:string,parts:string[]}>
+ */
+function ccd_votd_parse_month_sheet( $sheet_name, array $rows, $month, $year, array &$problems ) {
+	$days = array();
+
+	foreach ( $rows as $row_num => $cells ) {
+		if ( $row_num < 2 ) {
+			continue; // Header row.
+		}
+
+		$day   = trim( $cells['B'] ?? '' );
+		$parts = array_values(
+			array_filter(
+				array_map( 'trim', array( $cells['C'] ?? '', $cells['D'] ?? '', $cells['E'] ?? '' ) ),
+				'strlen'
+			)
+		);
+
+		if ( '' === $day && ! $parts ) {
+			continue; // Blank row.
+		}
+
+		if ( ! ctype_digit( $day ) || ! checkdate( $month, (int) $day, $year ) ) {
+			/* translators: 1: worksheet name, 2: row number, 3: cell value. */
+			$problems[] = sprintf( __( 'Skipped %1$s row %2$d: "%3$s" is not a day of the month.', 'ccd-verse-of-the-day' ), $sheet_name, $row_num, $day );
+			continue;
+		}
+
+		if ( ! $parts ) {
+			/* translators: 1: worksheet name, 2: row number. */
+			$problems[] = sprintf( __( 'Skipped %1$s row %2$d: no readings.', 'ccd-verse-of-the-day' ), $sheet_name, $row_num );
+			continue;
+		}
+
+		$days[] = array(
+			'row'   => (int) $row_num,
+			'date'  => sprintf( '%04d-%02d-%02d', $year, $month, (int) $day ),
+			'parts' => $parts,
+		);
+	}
+
+	return $days;
+}
+
+/**
+ * Reads a dated sheet, where each day's row starts with its date, e.g.
+ *
+ *     DATE   | DAY | DATE | OT        | NT
+ *     1 Jan  | Fri | 1    | Genesis 1 | Matthew 1
+ *
+ * On each row, weekday names and plain numbers (a "Day" or day-number column)
+ * are skipped, both before and after the date. The first other cell must be
+ * the date, and every text cell after it is a reading. Rows above the first
+ * date are taken as titles and headers. Weekdays, where the sheet has them,
+ * are checked against the plan's year.
+ *
+ * @param string   $sheet_name Worksheet name, for messages.
+ * @param array    $rows       The sheet's rows.
+ * @param int      $year       The plan's year.
+ * @param string[] $problems   Messages about skipped rows are added here.
+ * @return array<int,array{row:int,date:string,parts:string[]}>|null The days, or null if no row starts with a date.
+ */
+function ccd_votd_parse_dated_sheet( $sheet_name, array $rows, $year, array &$problems ) {
+	$days       = array();
+	$started    = false;
+	$weekdays   = array();
+	$cell_years = array();
+
+	ksort( $rows );
+	foreach ( $rows as $row_num => $cells ) {
+		uksort(
+			$cells,
+			function ( $a, $b ) {
+				return ccd_votd_xlsx_column_number( $a ) - ccd_votd_xlsx_column_number( $b );
+			}
+		);
+		$cells = array_values( array_filter( array_map( 'trim', $cells ), 'strlen' ) );
+		if ( ! $cells ) {
+			continue; // Blank row.
+		}
+
+		// Find the date, past any leading weekday or day-number cells.
+		$date    = null;
+		$weekday = null;
+		$index   = 0;
+		foreach ( $cells as $index => $value ) {
+			$date = ccd_votd_parse_date_cell( $value );
+			if ( $date ) {
+				break;
+			}
+			$weekday = $weekday ?? ccd_votd_weekday_number( $value );
+			if ( null === ccd_votd_weekday_number( $value ) && ! ctype_digit( $value ) ) {
+				break;
+			}
+		}
+
+		if ( ! $date ) {
+			if ( $started ) {
+				/* translators: 1: worksheet name, 2: row number, 3: cell value. */
+				$problems[] = sprintf( __( 'Skipped %1$s row %2$d: it does not start with a date ("%3$s").', 'ccd-verse-of-the-day' ), $sheet_name, $row_num, $cells[0] );
+			}
+			continue; // Before the first date: a title or header row.
+		}
+		$started = true;
+
+		list( $month, $day, $cell_year ) = $date;
+		if ( $cell_year ) {
+			$cell_years[ $cell_year ] = true;
+		}
+
+		if ( ! checkdate( $month, $day, $year ) ) {
+			/* translators: 1: worksheet name, 2: row number, 3: cell value, 4: year. */
+			$problems[] = sprintf( __( 'Skipped %1$s row %2$d: "%3$s" is not a date in %4$d.', 'ccd-verse-of-the-day' ), $sheet_name, $row_num, $cells[ $index ], $year );
+			continue;
+		}
+
+		$parts = array();
+		foreach ( array_slice( $cells, $index + 1 ) as $value ) {
+			$found = ccd_votd_weekday_number( $value );
+			if ( null !== $found ) {
+				$weekday = $weekday ?? $found;
+			} elseif ( ! ctype_digit( $value ) ) {
+				$parts[] = $value;
+			}
+		}
+
+		if ( null !== $weekday ) {
+			$weekdays[ $row_num ] = array( $month, $day, $weekday );
+		}
+
+		if ( ! $parts ) {
+			/* translators: 1: worksheet name, 2: row number. */
+			$problems[] = sprintf( __( 'Skipped %1$s row %2$d: no readings.', 'ccd-verse-of-the-day' ), $sheet_name, $row_num );
+			continue;
+		}
+
+		$days[] = array(
+			'row'   => (int) $row_num,
+			'date'  => sprintf( '%04d-%02d-%02d', $year, $month, $day ),
+			'parts' => $parts,
+		);
+	}
+
+	if ( ! $started ) {
+		return null;
+	}
+
+	unset( $cell_years[ (int) $year ] );
+	if ( $cell_years ) {
+		$problems[] = sprintf(
+			/* translators: 1: worksheet name, 2: year or years found in the sheet, 3: year being imported. */
+			__( 'Sheet "%1$s" has dates in %2$s, but its readings are being imported for %3$d. If that is wrong, enter the right year in the Year box.', 'ccd-verse-of-the-day' ),
+			$sheet_name,
+			implode( ', ', array_keys( $cell_years ) ),
+			$year
+		);
+	}
+
+	ccd_votd_check_weekdays( $sheet_name, $weekdays, $year, $problems );
+
+	return $days;
+}
+
+/**
+ * Checks a sheet's weekdays against the plan's year. If none match, the
+ * sheet is most likely another year's plan, so one message names the nearest
+ * year they do fit; otherwise each wrong row gets its own message.
+ *
+ * @param string   $sheet_name Worksheet name, for messages.
+ * @param array    $weekdays   Row number => array( month, day, weekday 0-6 ).
+ * @param int      $year       The plan's year.
+ * @param string[] $problems   Messages are added here.
+ */
+function ccd_votd_check_weekdays( $sheet_name, array $weekdays, $year, array &$problems ) {
+	$wrong_in = function ( $check_year ) use ( $weekdays ) {
+		return array_filter(
+			$weekdays,
+			function ( $w ) use ( $check_year ) {
+				return (int) gmdate( 'w', gmmktime( 0, 0, 0, $w[0], $w[1], $check_year ) ) !== $w[2];
+			}
+		);
+	};
+
+	$wrong = $wrong_in( $year );
+	if ( ! $wrong ) {
+		return;
+	}
+
+	if ( count( $wrong ) === count( $weekdays ) && count( $weekdays ) > 1 ) {
+		for ( $offset = 1; $offset <= 11; $offset++ ) {
+			foreach ( array( $year + $offset, $year - $offset ) as $other ) {
+				if ( ! $wrong_in( $other ) ) {
+					$problems[] = sprintf(
+						/* translators: 1: worksheet name, 2: year the weekdays fit, 3: year being imported. */
+						__( 'The weekdays in sheet "%1$s" are for %2$d, not %3$d. If this is the %2$d plan, cancel and enter %2$d in the Year box, or rename the file.', 'ccd-verse-of-the-day' ),
+						$sheet_name,
+						$other,
+						$year
+					);
+					return;
+				}
+			}
+		}
+		/* translators: 1: worksheet name, 2: year being imported. */
+		$problems[] = sprintf( __( 'None of the weekdays in sheet "%1$s" match %2$d. Check the year before importing.', 'ccd-verse-of-the-day' ), $sheet_name, $year );
+		return;
+	}
+
+	$utc = new DateTimeZone( 'UTC' );
+	foreach ( $wrong as $row_num => $w ) {
+		$time       = gmmktime( 12, 0, 0, $w[0], $w[1], $year );
+		$problems[] = sprintf(
+			/* translators: 1: worksheet name, 2: row number, 3: weekday in the sheet, 4: date, 5: its real weekday. */
+			__( '%1$s row %2$d says %3$s, but %4$s is a %5$s. The reading was still imported.', 'ccd-verse-of-the-day' ),
+			$sheet_name,
+			$row_num,
+			wp_date( 'l', gmmktime( 12, 0, 0, 1, 4 + $w[2], 1970 ), $utc ),
+			wp_date( get_option( 'date_format' ), $time, $utc ),
+			wp_date( 'l', $time, $utc )
+		);
+	}
+}
+
+/**
+ * Reads a date cell: "1 Jan", "1st January", "Jan 1", "1 Jan 2027" or an
+ * Excel date (a serial day number, which is how real date cells are stored).
+ *
+ * @param string $value Cell value.
+ * @return array{0:int,1:int,2:int}|null Month, day and year (0 if the cell has no year), or null.
+ */
+function ccd_votd_parse_date_cell( $value ) {
+	$value = trim( $value );
+
+	// Excel serial dates between 2000 and 2100. 25569 is 1 January 1970.
+	if ( preg_match( '/^(\d{5})(?:\.0+)?$/', $value, $matches ) ) {
+		$serial = (int) $matches[1];
+		if ( $serial < 36526 || $serial > 73050 ) {
+			return null;
+		}
+		$time = ( $serial - 25569 ) * DAY_IN_SECONDS;
+		return array( (int) gmdate( 'n', $time ), (int) gmdate( 'j', $time ), (int) gmdate( 'Y', $time ) );
+	}
+
+	if ( preg_match( '/^(\d{1,2})(?:st|nd|rd|th)?[\s\-\/]*([a-z]{3,})\.?(?:[\s,\-\/]+(\d{4}))?$/i', $value, $matches ) ) {
+		list( , $day, $name ) = $matches;
+	} elseif ( preg_match( '/^([a-z]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?$/i', $value, $matches ) ) {
+		list( , $name, $day ) = $matches;
+	} else {
+		return null;
+	}
+
+	$month = ccd_votd_month_number( $name );
+	$day   = (int) $day;
+	if ( ! $month || $day < 1 || $day > 31 ) {
+		return null;
+	}
+	return array( $month, $day, isset( $matches[3] ) ? (int) $matches[3] : 0 );
+}
+
+/**
+ * Returns the weekday for a name such as "Fri" or "Friday".
+ *
+ * @param string $value Cell value.
+ * @return int|null 0 (Sunday) to 6 (Saturday), or null if it is not a weekday.
+ */
+function ccd_votd_weekday_number( $value ) {
+	$value = strtolower( rtrim( trim( $value ), '.' ) );
+	if ( strlen( $value ) < 3 ) {
+		return null;
+	}
+
+	$names = array( 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday' );
+	foreach ( $names as $index => $name ) {
+		if ( 0 === strpos( $name, $value ) ) {
+			return $index;
+		}
+	}
+	return null;
 }
 
 /**
