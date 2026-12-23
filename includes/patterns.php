@@ -24,7 +24,7 @@ function ccd_votd_register_patterns() {
 
 	register_block_pattern_category(
 		'ccd',
-		array( 'label' => __( 'Christ Church Dunstable', 'ccd-verse-of-the-day' ) )
+		array( 'label' => __( 'Verse of the Day', 'ccd-verse-of-the-day' ) )
 	);
 
 	register_block_pattern(

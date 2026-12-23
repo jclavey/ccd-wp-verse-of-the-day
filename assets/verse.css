@@ -2,8 +2,8 @@
  * CCD Verse of the Day.
  *
  * Colours come from the Kadence theme's global palette, so the bar follows the
- * site's colours, with the Christ Church Dunstable values as fallbacks for
- * other themes. Override the --ccd-votd-* custom properties to change them.
+ * site's colours, with white on maroon as the fallback
+ * for other themes. Override the --ccd-votd-* custom properties to change them.
  */
 
 /* Inline text: used by the shortcode and inside the bar. Inherits the
@@ -74,8 +74,8 @@
 }
 
 /*
- * "Daily Bible Readings card" block pattern. Matches the home page's
- * "Join us" card: white, rounded corners, soft shadow.
+ * "Daily Bible Readings card" block pattern: white, rounded
+ * corners, soft shadow.
  */
 .ccd-readings-card {
 	--ccd-readings-card-accent: var(--global-palette1, #832427);
@@ -84,7 +84,7 @@
 	--ccd-readings-card-muted: var(--global-palette6, #829ab1);
 	--ccd-readings-card-width: 1000px;
 	/* Sit above neighbouring cards so their shadows don't tint this one.
-	   The home page's "Join us" card uses z-index 100. */
+	   101 clears cards that use z-index 100. */
 	position: relative;
 	z-index: 101;
 	box-sizing: border-box;

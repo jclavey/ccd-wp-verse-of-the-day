@@ -61,7 +61,7 @@ The [Daily Bible Readings card](#daily-bible-readings-card) never shows the text
 
 ### Daily Bible Readings card
 
-For a featured spot such as the home page, insert the **Daily Bible Readings card** block pattern. In the block editor, open the inserter (+), go to **Patterns > Christ Church Dunstable** (or search "bible") and choose the card. It shows a "DAILY BIBLE READINGS" eyebrow, today's readings and a link to the reading plan, styled to match the home page's "Join us" card. The styling comes from the plugin, so the card looks the same on any page or theme.
+For a featured spot such as the home page, insert the **Daily Bible Readings card** block pattern. In the block editor, open the inserter (+), go to **Patterns > Verse of the Day** (or search "bible") and choose the card. It shows a "DAILY BIBLE READINGS" eyebrow, today's readings and a link to the reading plan. The styling comes from the plugin, so the card looks the same on any page or theme.
 
 In the editor, the card shows the shortcodes as text. The readings and link appear on the published page.
 
@@ -79,7 +79,7 @@ The page shows the latest reading dated today or earlier, using the site's timez
 
 ### Styling
 
-The bar takes its colours from the Kadence theme's global palette: palette 1 (maroon) for the background and palette 9 (white) for the text. It uses the theme's body font and content width. If you change the palette in the Customizer, the bar follows. With other themes it falls back to the Christ Church Dunstable colours. To set the colours directly, override these custom properties:
+The bar takes its colours from the Kadence theme's global palette: palette 1 for the background and palette 9 for the text. It uses the theme's body font and content width. If you change the palette in the Customizer, the bar follows. With other themes it falls back to white text on maroon. To set the colours directly, override these custom properties:
 
 ```css
 .ccd-votd-bar { --ccd-votd-bar-background: #832427; --ccd-votd-bar-text: #fff; }
